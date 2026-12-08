@@ -1,0 +1,235 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Citizen profile and personal Narmada cleanup impact ledger.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "email": { "type": "string", "maxLength": 160 },
+        "city": { "type": "string", "maxLength": 80 },
+        "totalWasteKg": { "type": "number" },
+        "drivesJoinedCount": { "type": "number" },
+        "hotspotsReportedCount": { "type": "number" },
+        "readingsLoggedCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "totalWasteKg", "drivesJoinedCount", "hotspotsReportedCount", "readingsLoggedCount", "createdAt", "updatedAt"]
+    },
+    "PollutionHotspot": {
+      "title": "PollutionHotspot",
+      "description": "Identified water pollution hotspot along the Narmada River.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "locationName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "stretch": { "type": "string", "enum": ["Upper Basin", "Central MP", "Nimar & Malwa", "Lower Estuary"] },
+        "riverKm": { "type": "number" },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "sourceType": { "type": "string", "enum": ["Industrial Effluent", "Untreated Sewage", "Agricultural Runoff", "Plastic & Ritual Waste", "Sand Mining Siltation"] },
+        "severity": { "type": "string", "enum": ["Critical", "High", "Moderate"] },
+        "status": { "type": "string", "enum": ["Reported", "Verified", "Drive Scheduled", "Remediated"] },
+        "riskScore": { "type": "number" },
+        "description": { "type": "string", "minLength": 5, "maxLength": 600 },
+        "phLevel": { "type": "number" },
+        "dissolvedOxygen": { "type": "number" },
+        "turbidityNtu": { "type": "number" },
+        "corroborationsCount": { "type": "number" },
+        "photoUrl": { "type": "string", "maxLength": 300 },
+        "gpsAccuracyMeters": { "type": "number" },
+        "reporterId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reporterName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "locationName", "stretch", "riverKm", "lat", "lng", "sourceType", "severity", "status", "riskScore", "description", "phLevel", "dissolvedOxygen", "turbidityNtu", "corroborationsCount", "reporterId", "reporterName", "createdAt", "updatedAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public-safe local stewardship leaderboard entry without PII.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "stretch": { "type": "string", "enum": ["Upper Basin", "Central MP", "Nimar & Malwa", "Lower Estuary"] },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "totalScore": { "type": "number" },
+        "wasteKg": { "type": "number" },
+        "incidentsReported": { "type": "number" },
+        "drivesCompleted": { "type": "number" },
+        "readingsLogged": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "stretch", "city", "totalScore", "wasteKg", "incidentsReported", "drivesCompleted", "readingsLogged", "updatedAt"]
+    },
+    "HotspotVerification": {
+      "title": "HotspotVerification",
+      "description": "Citizen corroboration record for a reported pollution hotspot.",
+      "type": "object",
+      "properties": {
+        "hotspotId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "note": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["hotspotId", "userId", "userName", "note", "createdAt"]
+    },
+    "CleanupDrive": {
+      "title": "CleanupDrive",
+      "description": "Citizen cleanup drive organized along a Narmada River ghat or hotspot.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "ghatName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "stretch": { "type": "string", "enum": ["Upper Basin", "Central MP", "Nimar & Malwa", "Lower Estuary"] },
+        "riverKm": { "type": "number" },
+        "hotspotId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "scheduledDate": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "targetWasteKg": { "type": "number" },
+        "collectedWasteKg": { "type": "number" },
+        "maxVolunteers": { "type": "number" },
+        "volunteerCount": { "type": "number" },
+        "status": { "type": "string", "enum": ["Upcoming", "In Progress", "Completed"] },
+        "organizerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "organizerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "focusSummary": { "type": "string", "minLength": 5, "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "ghatName", "stretch", "riverKm", "hotspotId", "scheduledDate", "targetWasteKg", "collectedWasteKg", "maxVolunteers", "volunteerCount", "status", "organizerId", "organizerName", "focusSummary", "createdAt", "updatedAt"]
+    },
+    "DriveSignup": {
+      "title": "DriveSignup",
+      "description": "Citizen registration and logged waste impact for a cleanup drive.",
+      "type": "object",
+      "properties": {
+        "driveId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "driveTitle": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "ghatName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "scheduledDate": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "volunteerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "role": { "type": "string", "enum": ["Shoreline Cleanup", "Water Sampling Kit", "Waste Sorting & Weigh-in", "Community Outreach"] },
+        "wasteLoggedKg": { "type": "number" },
+        "attendanceStatus": { "type": "string", "enum": ["Registered", "Checked In", "Completed", "Cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["driveId", "userId", "driveTitle", "ghatName", "scheduledDate", "volunteerName", "role", "wasteLoggedKg", "attendanceStatus", "createdAt", "updatedAt"]
+    },
+    "WaterReading": {
+      "title": "WaterReading",
+      "description": "Field water quality telemetry reading logged at a Narmada River monitoring station.",
+      "type": "object",
+      "properties": {
+        "stationId": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "stationName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "riverKm": { "type": "number" },
+        "dissolvedOxygen": { "type": "number" },
+        "bod": { "type": "number" },
+        "ph": { "type": "number" },
+        "turbidityNtu": { "type": "number" },
+        "fecalColiform": { "type": "number" },
+        "tds": { "type": "number" },
+        "recordedBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recorderName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "notes": { "type": "string", "maxLength": 280 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["stationId", "stationName", "riverKm", "dissolvedOxygen", "bod", "ph", "turbidityNtu", "fecalColiform", "tds", "recordedBy", "recorderName", "notes", "createdAt"]
+    },
+    "WasteProduct": {
+      "title": "WasteProduct",
+      "description": "Upcycled Best-from-Waste product crafted from weighed Narmada river cleanup materials.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "materialSource": { "type": "string", "enum": ["Recycled River Plastic", "Temple Floral Waste", "River Silt & Clay", "Driftwood & Reed"] },
+        "stretch": { "type": "string", "enum": ["Upper Basin", "Central MP", "Nimar & Malwa", "Lower Estuary"] },
+        "ghatOrigin": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "wasteWeightKg": { "type": "number" },
+        "priceInr": { "type": "number" },
+        "userSharePercent": { "type": "number" },
+        "developerSharePercent": { "type": "number" },
+        "stockCount": { "type": "number" },
+        "soldCount": { "type": "number" },
+        "photoUrl": { "type": "string", "maxLength": 300 },
+        "craftDescription": { "type": "string", "minLength": 5, "maxLength": 400 },
+        "creatorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "status": { "type": "string", "enum": ["Available", "Sold Out"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "materialSource", "stretch", "ghatOrigin", "wasteWeightKg", "priceInr", "userSharePercent", "developerSharePercent", "stockCount", "soldCount", "craftDescription", "creatorId", "creatorName", "status", "createdAt", "updatedAt"]
+    },
+    "WasteOrder": {
+      "title": "WasteOrder",
+      "description": "Purchase order for a Best-from-Waste product with enforced 75% user creator and 25% developer revenue split.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productTitle": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "materialSource": { "type": "string", "enum": ["Recycled River Plastic", "Temple Floral Waste", "River Silt & Clay", "Driftwood & Reed"] },
+        "ghatOrigin": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "quantity": { "type": "number" },
+        "unitPriceInr": { "type": "number" },
+        "totalAmountInr": { "type": "number" },
+        "userShareInr": { "type": "number" },
+        "developerShareInr": { "type": "number" },
+        "wasteRepurposedKg": { "type": "number" },
+        "buyerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "buyerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "creatorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "shippingCity": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "orderStatus": { "type": "string", "enum": ["Confirmed", "Dispatched", "Fulfilled"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "productTitle", "materialSource", "ghatOrigin", "quantity", "unitPriceInr", "totalAmountInr", "userShareInr", "developerShareInr", "wasteRepurposedKg", "buyerId", "buyerName", "creatorId", "creatorName", "shippingCity", "orderStatus", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private citizen profile and personal impact counters."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public-safe local stewardship leaderboard entries by Narmada basin stretch."
+    },
+    "/hotspots/{hotspotId}": {
+      "schema": { "$ref": "#/entities/PollutionHotspot" },
+      "description": "Reported and verified pollution hotspots along the Narmada River."
+    },
+    "/hotspotVerifications/{verificationId}": {
+      "schema": { "$ref": "#/entities/HotspotVerification" },
+      "description": "Citizen corroborations linked to pollution hotspots."
+    },
+    "/drives/{driveId}": {
+      "schema": { "$ref": "#/entities/CleanupDrive" },
+      "description": "Scheduled and completed Narmada cleanup drives."
+    },
+    "/driveSignups/{signupId}": {
+      "schema": { "$ref": "#/entities/DriveSignup" },
+      "description": "Citizen volunteer signups and logged waste weights for cleanup drives."
+    },
+    "/waterReadings/{readingId}": {
+      "schema": { "$ref": "#/entities/WaterReading" },
+      "description": "Field water quality telemetry readings recorded along Narmada stations."
+    },
+    "/wasteProducts/{productId}": {
+      "schema": { "$ref": "#/entities/WasteProduct" },
+      "description": "Upcycled Best-from-Waste products listed by citizen collectors and ghat chapters."
+    },
+    "/wasteOrders/{orderId}": {
+      "schema": { "$ref": "#/entities/WasteOrder" },
+      "description": "Best-from-Waste purchase orders with transparent 75% user creator and 25% developer revenue split."
+    }
+  }
+}

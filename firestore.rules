@@ -1,0 +1,607 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'hussinasi08@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+        'uid', 'displayName', 'totalWasteKg', 'drivesJoinedCount',
+        'hotspotsReportedCount', 'readingsLoggedCount', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid', 'displayName', 'email', 'city', 'totalWasteKg', 'drivesJoinedCount',
+        'hotspotsReportedCount', 'readingsLoggedCount', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.uid) &&
+      data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+      (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+      (!('city' in data) || (data.city is string && data.city.size() <= 80)) &&
+      data.totalWasteKg is number && data.totalWasteKg >= 0 && data.totalWasteKg <= 100000 &&
+      data.drivesJoinedCount is number && data.drivesJoinedCount >= 0 && data.drivesJoinedCount <= 10000 &&
+      data.hotspotsReportedCount is number && data.hotspotsReportedCount >= 0 && data.hotspotsReportedCount <= 10000 &&
+      data.readingsLoggedCount is number && data.readingsLoggedCount >= 0 && data.readingsLoggedCount <= 10000 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidHotspot(data) {
+      return data.keys().hasAll([
+        'title', 'locationName', 'stretch', 'riverKm', 'lat', 'lng',
+        'sourceType', 'severity', 'status', 'riskScore', 'description',
+        'phLevel', 'dissolvedOxygen', 'turbidityNtu', 'corroborationsCount',
+        'reporterId', 'reporterName', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'title', 'locationName', 'stretch', 'riverKm', 'lat', 'lng',
+        'sourceType', 'severity', 'status', 'riskScore', 'description',
+        'phLevel', 'dissolvedOxygen', 'turbidityNtu', 'corroborationsCount',
+        'photoUrl', 'gpsAccuracyMeters',
+        'reporterId', 'reporterName', 'createdAt', 'updatedAt'
+      ]) &&
+      data.title is string && data.title.size() >= 3 && data.title.size() <= 120 &&
+      data.locationName is string && data.locationName.size() >= 2 && data.locationName.size() <= 100 &&
+      data.stretch in ['Upper Basin', 'Central MP', 'Nimar & Malwa', 'Lower Estuary'] &&
+      data.riverKm is number && data.riverKm >= 0 && data.riverKm <= 1350 &&
+      data.lat is number && data.lat >= -90 && data.lat <= 90 &&
+      data.lng is number && data.lng >= -180 && data.lng <= 180 &&
+      data.sourceType in [
+        'Industrial Effluent', 'Untreated Sewage', 'Agricultural Runoff',
+        'Plastic & Ritual Waste', 'Sand Mining Siltation'
+      ] &&
+      data.severity in ['Critical', 'High', 'Moderate'] &&
+      data.status in ['Reported', 'Verified', 'Drive Scheduled', 'Remediated'] &&
+      data.riskScore is number && data.riskScore >= 0 && data.riskScore <= 100 &&
+      data.description is string && data.description.size() >= 5 && data.description.size() <= 600 &&
+      data.phLevel is number && data.phLevel >= 0 && data.phLevel <= 14 &&
+      data.dissolvedOxygen is number && data.dissolvedOxygen >= 0 && data.dissolvedOxygen <= 20 &&
+      data.turbidityNtu is number && data.turbidityNtu >= 0 && data.turbidityNtu <= 2000 &&
+      data.corroborationsCount is number && data.corroborationsCount >= 0 && data.corroborationsCount <= 100000 &&
+      (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 300 && data.photoUrl.matches('^(/uploads/|https://).*'))) &&
+      (!('gpsAccuracyMeters' in data) || (data.gpsAccuracyMeters is number && data.gpsAccuracyMeters >= 0 && data.gpsAccuracyMeters <= 50000)) &&
+      isValidId(data.reporterId) &&
+      data.reporterName is string && data.reporterName.size() >= 1 && data.reporterName.size() <= 80 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.keys().hasAll([
+        'uid', 'displayName', 'stretch', 'city', 'totalScore',
+        'wasteKg', 'incidentsReported', 'drivesCompleted', 'readingsLogged', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid', 'displayName', 'stretch', 'city', 'totalScore',
+        'wasteKg', 'incidentsReported', 'drivesCompleted', 'readingsLogged', 'updatedAt'
+      ]) &&
+      isValidId(data.uid) &&
+      data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+      data.stretch in ['Upper Basin', 'Central MP', 'Nimar & Malwa', 'Lower Estuary'] &&
+      data.city is string && data.city.size() >= 2 && data.city.size() <= 80 &&
+      data.totalScore is number && data.totalScore >= 0 && data.totalScore <= 1000000 &&
+      data.wasteKg is number && data.wasteKg >= 0 && data.wasteKg <= 100000 &&
+      data.incidentsReported is number && data.incidentsReported >= 0 && data.incidentsReported <= 10000 &&
+      data.drivesCompleted is number && data.drivesCompleted >= 0 && data.drivesCompleted <= 10000 &&
+      data.readingsLogged is number && data.readingsLogged >= 0 && data.readingsLogged <= 10000 &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidHotspotVerification(data) {
+      return data.keys().hasAll(['hotspotId', 'userId', 'userName', 'note', 'createdAt']) &&
+      data.keys().hasOnly(['hotspotId', 'userId', 'userName', 'note', 'createdAt']) &&
+      isValidId(data.hotspotId) &&
+      isValidId(data.userId) &&
+      data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 80 &&
+      data.note is string && data.note.size() <= 240 &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidCleanupDrive(data) {
+      return data.keys().hasAll([
+        'title', 'ghatName', 'stretch', 'riverKm', 'hotspotId', 'scheduledDate',
+        'targetWasteKg', 'collectedWasteKg', 'maxVolunteers', 'volunteerCount',
+        'status', 'organizerId', 'organizerName', 'focusSummary', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'title', 'ghatName', 'stretch', 'riverKm', 'hotspotId', 'scheduledDate',
+        'targetWasteKg', 'collectedWasteKg', 'maxVolunteers', 'volunteerCount',
+        'status', 'organizerId', 'organizerName', 'focusSummary', 'createdAt', 'updatedAt'
+      ]) &&
+      data.title is string && data.title.size() >= 3 && data.title.size() <= 120 &&
+      data.ghatName is string && data.ghatName.size() >= 2 && data.ghatName.size() <= 100 &&
+      data.stretch in ['Upper Basin', 'Central MP', 'Nimar & Malwa', 'Lower Estuary'] &&
+      data.riverKm is number && data.riverKm >= 0 && data.riverKm <= 1350 &&
+      isValidId(data.hotspotId) &&
+      data.scheduledDate is string && data.scheduledDate.size() >= 4 && data.scheduledDate.size() <= 40 &&
+      data.targetWasteKg is number && data.targetWasteKg >= 10 && data.targetWasteKg <= 50000 &&
+      data.collectedWasteKg is number && data.collectedWasteKg >= 0 && data.collectedWasteKg <= 100000 &&
+      data.maxVolunteers is number && data.maxVolunteers >= 2 && data.maxVolunteers <= 2000 &&
+      data.volunteerCount is number && data.volunteerCount >= 0 && data.volunteerCount <= 2000 &&
+      data.status in ['Upcoming', 'In Progress', 'Completed'] &&
+      isValidId(data.organizerId) &&
+      data.organizerName is string && data.organizerName.size() >= 1 && data.organizerName.size() <= 80 &&
+      data.focusSummary is string && data.focusSummary.size() >= 5 && data.focusSummary.size() <= 400 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidDriveSignup(data) {
+      return data.keys().hasAll([
+        'driveId', 'userId', 'driveTitle', 'ghatName', 'scheduledDate',
+        'volunteerName', 'role', 'wasteLoggedKg', 'attendanceStatus', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'driveId', 'userId', 'driveTitle', 'ghatName', 'scheduledDate',
+        'volunteerName', 'role', 'wasteLoggedKg', 'attendanceStatus', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.driveId) &&
+      isValidId(data.userId) &&
+      data.driveTitle is string && data.driveTitle.size() >= 3 && data.driveTitle.size() <= 120 &&
+      data.ghatName is string && data.ghatName.size() >= 2 && data.ghatName.size() <= 100 &&
+      data.scheduledDate is string && data.scheduledDate.size() >= 4 && data.scheduledDate.size() <= 40 &&
+      data.volunteerName is string && data.volunteerName.size() >= 1 && data.volunteerName.size() <= 80 &&
+      data.role in ['Shoreline Cleanup', 'Water Sampling Kit', 'Waste Sorting & Weigh-in', 'Community Outreach'] &&
+      data.wasteLoggedKg is number && data.wasteLoggedKg >= 0 && data.wasteLoggedKg <= 1000 &&
+      data.attendanceStatus in ['Registered', 'Checked In', 'Completed', 'Cancelled'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidWaterReading(data) {
+      return data.keys().hasAll([
+        'stationId', 'stationName', 'riverKm', 'dissolvedOxygen', 'bod',
+        'ph', 'turbidityNtu', 'fecalColiform', 'tds', 'recordedBy',
+        'recorderName', 'notes', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'stationId', 'stationName', 'riverKm', 'dissolvedOxygen', 'bod',
+        'ph', 'turbidityNtu', 'fecalColiform', 'tds', 'recordedBy',
+        'recorderName', 'notes', 'createdAt'
+      ]) &&
+      isValidId(data.stationId) &&
+      data.stationName is string && data.stationName.size() >= 2 && data.stationName.size() <= 100 &&
+      data.riverKm is number && data.riverKm >= 0 && data.riverKm <= 1350 &&
+      data.dissolvedOxygen is number && data.dissolvedOxygen >= 0 && data.dissolvedOxygen <= 20 &&
+      data.bod is number && data.bod >= 0 && data.bod <= 200 &&
+      data.ph is number && data.ph >= 0 && data.ph <= 14 &&
+      data.turbidityNtu is number && data.turbidityNtu >= 0 && data.turbidityNtu <= 2000 &&
+      data.fecalColiform is number && data.fecalColiform >= 0 && data.fecalColiform <= 500000 &&
+      data.tds is number && data.tds >= 0 && data.tds <= 50000 &&
+      isValidId(data.recordedBy) &&
+      data.recorderName is string && data.recorderName.size() >= 1 && data.recorderName.size() <= 80 &&
+      data.notes is string && data.notes.size() <= 280 &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidWasteProduct(data) {
+      return data.keys().hasAll([
+        'title', 'materialSource', 'stretch', 'ghatOrigin', 'wasteWeightKg',
+        'priceInr', 'userSharePercent', 'developerSharePercent', 'stockCount',
+        'soldCount', 'craftDescription', 'creatorId', 'creatorName', 'status',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'title', 'materialSource', 'stretch', 'ghatOrigin', 'wasteWeightKg',
+        'priceInr', 'userSharePercent', 'developerSharePercent', 'stockCount',
+        'soldCount', 'photoUrl', 'craftDescription', 'creatorId', 'creatorName',
+        'status', 'createdAt', 'updatedAt'
+      ]) &&
+      data.title is string && data.title.size() >= 3 && data.title.size() <= 120 &&
+      data.materialSource in [
+        'Recycled River Plastic', 'Temple Floral Waste', 'River Silt & Clay', 'Driftwood & Reed'
+      ] &&
+      data.stretch in ['Upper Basin', 'Central MP', 'Nimar & Malwa', 'Lower Estuary'] &&
+      data.ghatOrigin is string && data.ghatOrigin.size() >= 2 && data.ghatOrigin.size() <= 100 &&
+      data.wasteWeightKg is number && data.wasteWeightKg > 0 && data.wasteWeightKg <= 500 &&
+      data.priceInr is number && data.priceInr >= 50 && data.priceInr <= 50000 &&
+      data.userSharePercent == 75 &&
+      data.developerSharePercent == 25 &&
+      data.stockCount is number && data.stockCount >= 0 && data.stockCount <= 500 &&
+      data.soldCount is number && data.soldCount >= 0 && data.soldCount <= 10000 &&
+      (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 300 && data.photoUrl.matches('^(/uploads/|/src/assets/images/|https://).*'))) &&
+      data.craftDescription is string && data.craftDescription.size() >= 5 && data.craftDescription.size() <= 400 &&
+      isValidId(data.creatorId) &&
+      data.creatorName is string && data.creatorName.size() >= 1 && data.creatorName.size() <= 80 &&
+      data.status in ['Available', 'Sold Out'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidWasteOrder(data) {
+      return data.keys().hasAll([
+        'productId', 'productTitle', 'materialSource', 'ghatOrigin', 'quantity',
+        'unitPriceInr', 'totalAmountInr', 'userShareInr', 'developerShareInr',
+        'wasteRepurposedKg', 'buyerId', 'buyerName', 'creatorId', 'creatorName',
+        'shippingCity', 'orderStatus', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'productId', 'productTitle', 'materialSource', 'ghatOrigin', 'quantity',
+        'unitPriceInr', 'totalAmountInr', 'userShareInr', 'developerShareInr',
+        'wasteRepurposedKg', 'buyerId', 'buyerName', 'creatorId', 'creatorName',
+        'shippingCity', 'orderStatus', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.productId) &&
+      data.productTitle is string && data.productTitle.size() >= 3 && data.productTitle.size() <= 120 &&
+      data.materialSource in [
+        'Recycled River Plastic', 'Temple Floral Waste', 'River Silt & Clay', 'Driftwood & Reed'
+      ] &&
+      data.ghatOrigin is string && data.ghatOrigin.size() >= 2 && data.ghatOrigin.size() <= 100 &&
+      data.quantity is number && data.quantity >= 1 && data.quantity <= 20 &&
+      data.unitPriceInr is number && data.unitPriceInr >= 50 && data.unitPriceInr <= 50000 &&
+      data.totalAmountInr is number && data.totalAmountInr == data.unitPriceInr * data.quantity &&
+      data.userShareInr is number && data.developerShareInr is number &&
+      data.userShareInr >= 0 && data.developerShareInr >= 0 &&
+      data.userShareInr + data.developerShareInr == data.totalAmountInr &&
+      data.userShareInr * 100 >= data.totalAmountInr * 74 &&
+      data.userShareInr * 100 <= data.totalAmountInr * 76 &&
+      data.wasteRepurposedKg is number && data.wasteRepurposedKg > 0 && data.wasteRepurposedKg <= 10000 &&
+      isValidId(data.buyerId) &&
+      data.buyerName is string && data.buyerName.size() >= 1 && data.buyerName.size() <= 80 &&
+      isValidId(data.creatorId) &&
+      data.creatorName is string && data.creatorName.size() >= 1 && data.creatorName.size() <= 80 &&
+      data.shippingCity is string && data.shippingCity.size() >= 2 && data.shippingCity.size() <= 80 &&
+      data.orderStatus in ['Confirmed', 'Dispatched', 'Fulfilled'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin() && resource.data.uid is string;
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == userId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        incoming().totalWasteKg == 0 &&
+        incoming().drivesJoinedCount == 0 &&
+        incoming().hotspotsReportedCount == 0 &&
+        incoming().readingsLoggedCount == 0;
+      allow update: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'city', 'totalWasteKg', 'drivesJoinedCount',
+            'hotspotsReportedCount', 'readingsLoggedCount', 'updatedAt'
+          ])
+        );
+      allow delete: if false;
+    }
+
+    match /leaderboard/{userId} {
+      allow get: if isValidId(userId) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.totalScore >= 0;
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidLeaderboardEntry(incoming()) &&
+        incoming().uid == userId &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidLeaderboardEntry(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'stretch', 'city', 'totalScore', 'wasteKg',
+            'incidentsReported', 'drivesCompleted', 'readingsLogged', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /hotspots/{hotspotId} {
+      allow get: if isValidId(hotspotId) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.status in ['Reported', 'Verified', 'Drive Scheduled', 'Remediated'];
+      allow create: if isValidId(hotspotId) &&
+        isVerified() &&
+        isValidHotspot(incoming()) &&
+        incoming().reporterId == request.auth.uid &&
+        incoming().corroborationsCount == 1 &&
+        incoming().status == 'Reported' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(hotspotId) &&
+        isVerified() &&
+        isValidHotspot(incoming()) &&
+        incoming().reporterId == existing().reporterId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().status != 'Remediated' &&
+            (
+              (
+                existing().reporterId == request.auth.uid &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'severity', 'status', 'description', 'phLevel',
+                  'dissolvedOxygen', 'turbidityNtu', 'riskScore', 'updatedAt'
+                ])
+              ) ||
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly(['corroborationsCount', 'status', 'updatedAt']) &&
+                incoming().corroborationsCount == existing().corroborationsCount + 1 &&
+                existsAfter(/databases/$(database)/documents/hotspotVerifications/$(hotspotId + '_' + request.auth.uid)) &&
+                (
+                  incoming().status == existing().status ||
+                  (existing().status == 'Reported' && incoming().status == 'Verified')
+                )
+              ) ||
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+                existing().status in ['Reported', 'Verified'] &&
+                incoming().status == 'Drive Scheduled'
+              )
+            )
+          )
+        );
+      allow delete: if isValidId(hotspotId) && isAdmin();
+    }
+
+    match /hotspotVerifications/{verificationId} {
+      allow get: if isValidId(verificationId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(verificationId) &&
+        isVerified() &&
+        isValidHotspotVerification(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        verificationId == incoming().hotspotId + '_' + request.auth.uid &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/hotspots/$(incoming().hotspotId)) &&
+        getAfter(/databases/$(database)/documents/hotspots/$(incoming().hotspotId)).data.corroborationsCount ==
+          get(/databases/$(database)/documents/hotspots/$(incoming().hotspotId)).data.corroborationsCount + 1;
+      allow update, delete: if false;
+    }
+
+    match /drives/{driveId} {
+      allow get: if isValidId(driveId) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.status in ['Upcoming', 'In Progress', 'Completed'];
+      allow create: if isValidId(driveId) &&
+        isVerified() &&
+        isValidCleanupDrive(incoming()) &&
+        incoming().organizerId == request.auth.uid &&
+        incoming().volunteerCount == 0 &&
+        incoming().collectedWasteKg == 0 &&
+        incoming().status == 'Upcoming' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().hotspotId == 'general_basin' ||
+          exists(/databases/$(database)/documents/hotspots/$(incoming().hotspotId)) ||
+          existsAfter(/databases/$(database)/documents/hotspots/$(incoming().hotspotId))
+        );
+      allow update: if isValidId(driveId) &&
+        isVerified() &&
+        isValidCleanupDrive(incoming()) &&
+        incoming().organizerId == existing().organizerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().status != 'Completed' &&
+            (
+              (
+                existing().organizerId == request.auth.uid &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'title', 'scheduledDate', 'targetWasteKg', 'collectedWasteKg',
+                  'maxVolunteers', 'status', 'focusSummary', 'updatedAt'
+                ])
+              ) ||
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly(['volunteerCount', 'updatedAt']) &&
+                incoming().volunteerCount == existing().volunteerCount + 1 &&
+                existing().volunteerCount < existing().maxVolunteers &&
+                existsAfter(/databases/$(database)/documents/driveSignups/$(driveId + '_' + request.auth.uid))
+              ) ||
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly(['volunteerCount', 'updatedAt']) &&
+                incoming().volunteerCount == existing().volunteerCount - 1 &&
+                existing().volunteerCount > 0 &&
+                exists(/databases/$(database)/documents/driveSignups/$(driveId + '_' + request.auth.uid)) &&
+                getAfter(/databases/$(database)/documents/driveSignups/$(driveId + '_' + request.auth.uid)).data.attendanceStatus == 'Cancelled'
+              ) ||
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly(['collectedWasteKg', 'updatedAt']) &&
+                incoming().collectedWasteKg >= existing().collectedWasteKg &&
+                incoming().collectedWasteKg <= existing().collectedWasteKg + 1000 &&
+                exists(/databases/$(database)/documents/driveSignups/$(driveId + '_' + request.auth.uid))
+              )
+            )
+          )
+        );
+      allow delete: if isValidId(driveId) && isAdmin();
+    }
+
+    match /driveSignups/{signupId} {
+      allow get: if isValidId(signupId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(signupId) &&
+        isVerified() &&
+        isValidDriveSignup(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        signupId == incoming().driveId + '_' + request.auth.uid &&
+        incoming().wasteLoggedKg == 0 &&
+        incoming().attendanceStatus == 'Registered' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/drives/$(incoming().driveId)) &&
+        getAfter(/databases/$(database)/documents/drives/$(incoming().driveId)).data.volunteerCount ==
+          get(/databases/$(database)/documents/drives/$(incoming().driveId)).data.volunteerCount + 1;
+      allow update: if isValidId(signupId) &&
+        isVerified() &&
+        isValidDriveSignup(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().driveId == existing().driveId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().userId == request.auth.uid &&
+            existing().attendanceStatus != 'Cancelled' &&
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly(['role', 'updatedAt']) ||
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly(['wasteLoggedKg', 'attendanceStatus', 'updatedAt']) &&
+                incoming().attendanceStatus in ['Checked In', 'Completed'] &&
+                incoming().wasteLoggedKg >= existing().wasteLoggedKg
+              ) ||
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly(['attendanceStatus', 'updatedAt']) &&
+                incoming().attendanceStatus == 'Cancelled' &&
+                getAfter(/databases/$(database)/documents/drives/$(existing().driveId)).data.volunteerCount ==
+                  get(/databases/$(database)/documents/drives/$(existing().driveId)).data.volunteerCount - 1
+              )
+            )
+          )
+        );
+      allow delete: if isValidId(signupId) && isAdmin();
+    }
+
+    match /waterReadings/{readingId} {
+      allow get: if isValidId(readingId) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.riverKm >= 0;
+      allow create: if isValidId(readingId) &&
+        isVerified() &&
+        isValidWaterReading(incoming()) &&
+        incoming().recordedBy == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if isValidId(readingId) && isAdmin();
+    }
+
+    match /wasteProducts/{productId} {
+      allow get: if isValidId(productId) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.status in ['Available', 'Sold Out'];
+      allow create: if isValidId(productId) &&
+        isVerified() &&
+        isValidWasteProduct(incoming()) &&
+        incoming().creatorId == request.auth.uid &&
+        incoming().soldCount == 0 &&
+        incoming().stockCount >= 1 &&
+        incoming().status == 'Available' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(productId) &&
+        isVerified() &&
+        isValidWasteProduct(incoming()) &&
+        incoming().creatorId == existing().creatorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().creatorId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'priceInr', 'stockCount', 'status', 'craftDescription', 'updatedAt'
+            ])
+          ) ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'stockCount', 'soldCount', 'status', 'updatedAt'
+            ]) &&
+            existing().stockCount - incoming().stockCount >= 1 &&
+            existing().stockCount - incoming().stockCount <= 20 &&
+            incoming().stockCount >= 0 &&
+            incoming().soldCount == existing().soldCount + (existing().stockCount - incoming().stockCount) &&
+            (
+              (incoming().stockCount == 0 && incoming().status == 'Sold Out') ||
+              (incoming().stockCount > 0 && incoming().status == 'Available')
+            )
+          )
+        );
+      allow delete: if isValidId(productId) && isAdmin();
+    }
+
+    match /wasteOrders/{orderId} {
+      allow get: if isValidId(orderId) &&
+        isSignedIn() &&
+        (existing().buyerId == request.auth.uid || existing().creatorId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() &&
+        (resource.data.buyerId == request.auth.uid || resource.data.creatorId == request.auth.uid || isAdmin());
+      allow create: if isValidId(orderId) &&
+        isVerified() &&
+        isValidWasteOrder(incoming()) &&
+        incoming().buyerId == request.auth.uid &&
+        incoming().orderStatus == 'Confirmed' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/wasteProducts/$(incoming().productId)) &&
+        get(/databases/$(database)/documents/wasteProducts/$(incoming().productId)).data.stockCount >= incoming().quantity &&
+        get(/databases/$(database)/documents/wasteProducts/$(incoming().productId)).data.priceInr == incoming().unitPriceInr &&
+        get(/databases/$(database)/documents/wasteProducts/$(incoming().productId)).data.creatorId == incoming().creatorId &&
+        getAfter(/databases/$(database)/documents/wasteProducts/$(incoming().productId)).data.stockCount ==
+          get(/databases/$(database)/documents/wasteProducts/$(incoming().productId)).data.stockCount - incoming().quantity &&
+        getAfter(/databases/$(database)/documents/wasteProducts/$(incoming().productId)).data.soldCount ==
+          get(/databases/$(database)/documents/wasteProducts/$(incoming().productId)).data.soldCount + incoming().quantity;
+      allow update: if isValidId(orderId) &&
+        isVerified() &&
+        isValidWasteOrder(incoming()) &&
+        incoming().buyerId == existing().buyerId &&
+        incoming().creatorId == existing().creatorId &&
+        incoming().productId == existing().productId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().creatorId == request.auth.uid &&
+            existing().orderStatus != 'Fulfilled' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['orderStatus', 'updatedAt']) &&
+            incoming().orderStatus in ['Dispatched', 'Fulfilled']
+          )
+        );
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+  }
+}

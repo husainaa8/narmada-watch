@@ -1,0 +1,6 @@
+{
+  "name": "Narmada Watch",
+  "description": "Water quality monitoring, pollution hotspot identification, and citizen cleanup drive tracker for the Narmada River Basin.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
